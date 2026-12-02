@@ -1,0 +1,28 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "api: npm install",
+      "type": "shell",
+      "command": "npm install",
+      "options": { "cwd": "${workspaceFolder}/api" }
+    },
+    {
+      "label": "api: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/api" },
+      "dependsOn": "api: npm install",
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "api: func host start",
+      "type": "func",
+      "command": "host start",
+      "options": { "cwd": "${workspaceFolder}/api" },
+      "dependsOn": "api: build",
+      "isBackground": true,
+      "problemMatcher": "$func-node-watch"
+    }
+  ]
+}

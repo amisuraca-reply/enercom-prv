@@ -10,7 +10,7 @@ app.http('getContenutiCms', {
             const tokenSegreto = process.env.SANITY_API_TOKEN;
 
             // 1. Intercettiamo il parametro "page" inviato da React Native (es. ?page=homepage o ?page=profilo)
-            const urlParams = new URL(request.url).searchParams;
+                const urlParams = new URL(request.url).searchParams;
             const paginaRichiesta = urlParams.get('page');
 
             if (!paginaRichiesta) {
@@ -20,7 +20,7 @@ app.http('getContenutiCms', {
             // 2. Componiamo la query GROQ in modo dinamico in base alla pagina richiesta!
             // (Prende il documento che ha quel determinato _type)
             const queryGroq = encodeURIComponent(`*[_type == "${paginaRichiesta}"][0]`);
-            console.log("DEBUG:: sanity:: query: ", queryGroq);
+                    console.log("DEBUG:: sanity:: query: ", queryGroq);
 
             
             // Componiamo l'URL ufficiale delle API HTTP di Sanity

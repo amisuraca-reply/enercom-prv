@@ -1,28 +1,21 @@
 {
   "expo": {
-    "name": "AzurePortalNative",
-    "slug": "azure-portal-native",
+    "name": "Wott Area Riservata",
+    "slug": "wott-reserved-area",
     "version": "1.0.0",
     "orientation": "portrait",
-
+    "scheme": "wott",
     "userInterfaceStyle": "light",
-    "splash": {
-      "resizeMode": "contain",
-      "backgroundColor": "#0078d4"
-    },
-    "assetBundlePatterns": [
-      "**/*"
-    ],
-    "ios": {
-      "supportsTablet": true
-    },
-    "android": {
-      "adaptiveIcon": {
-        "backgroundColor": "#0078d4"
-      }
-    },
     "web": {
-      
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
     }
   }
 }

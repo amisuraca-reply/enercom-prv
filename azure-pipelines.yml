@@ -1,0 +1,130 @@
+# Branching strategy (see README): per-feature promotion. Work branches start from main and are
+# merged on their own into dev, then test; release/* (from main) collects the validated ones for main.
+# Each permanent branch deploys to its own Azure Static Web App:
+# - Push (completed PR) to dev:  Dev-AreaRiservata-WebApp
+# - Push (completed PR) to test: Test-AreaRiservata-WebApp
+# - Push (completed PR) to main: Prod-AreaRiservata-WebApp
+# - Manual run: pick any branch in "Run pipeline" and set "Target environment" to dev or test to deploy
+#   that branch to Dev/Test. Production can only be deployed from main.
+# - Pull requests: Azure Repos doesn't support YAML PR triggers; PR runs come from the "Build validation"
+#   branch policy on dev, test and main. They only run the checks, without deploying.
+#
+# Each Static Web App has its own deployment token, stored as a secret pipeline variable:
+# deployment_token (Dev), swa_token_test, swa_token_prod (Pipelines -> Edit -> Variables).
+parameters:
+  - name: targetEnvironment
+    displayName: 'Target environment (auto = from the branch: dev, test or main)'
+    type: string
+    default: auto
+    values:
+      - auto
+      - dev
+      - test
+
+trigger:
+  branches:
+    include:
+      - main
+      - test
+      - dev
+
+pr: none
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  # Public app settings inlined in the web bundle at build time (not secrets).
+  # Passed to the Oryx build through the `env` of the deploy task.
+  - name: sanityProjectId
+    value: '1yxbyrwc'
+  - name: sanityDataset
+    value: 'production'
+  - name: sanityApiVersion
+    value: '2024-01-01'
+
+  # Deployment target, resolved when the pipeline is compiled: explicit choice on manual runs,
+  # otherwise from the branch. Any other branch (work branches, PR merge refs) deploys nothing.
+  - ${{ if ne(parameters.targetEnvironment, 'auto') }}:
+      - name: deployTarget
+        value: ${{ parameters.targetEnvironment }}
+  - ${{ elseif eq(variables['Build.SourceBranch'], 'refs/heads/main') }}:
+      - name: deployTarget
+        value: prod
+  - ${{ elseif eq(variables['Build.SourceBranch'], 'refs/heads/test') }}:
+      - name: deployTarget
+        value: test
+  - ${{ elseif eq(variables['Build.SourceBranch'], 'refs/heads/dev') }}:
+      - name: deployTarget
+        value: dev
+  - ${{ else }}:
+      - name: deployTarget
+        value: none
+
+stages:
+  - stage: Validate
+    jobs:
+      - job: Checks
+        steps:
+          # Full history and credentials: the PR check compares the source with origin/main, dev and test.
+          - checkout: self
+            fetchDepth: 0
+            persistCredentials: true
+
+          - task: NodeTool@0
+            inputs:
+              versionSpec: '22.x'
+            displayName: 'Install Node.js'
+
+          - script: npm ci && npm ci --prefix api
+            displayName: 'Install dependencies'
+
+          - script: npm run lint
+            displayName: 'Lint'
+
+          - script: npm run typecheck && npm run typecheck --prefix api
+            displayName: 'Type-check app and API'
+
+          # The PR title isn't a predefined variable, so it's read from the REST API
+          - bash: |
+              set -euo pipefail
+              url="$(System.CollectionUri)$(System.TeamProjectId)/_apis/git/repositories/$(Build.Repository.ID)/pullrequests/$(System.PullRequest.PullRequestId)?api-version=7.1"
+              title=$(curl -sSf -H "Authorization: Bearer $SYSTEM_ACCESSTOKEN" "$url" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>process.stdout.write(JSON.parse(s).title))")
+              bash scripts/ci/check-pull-request.sh "$(System.PullRequest.SourceBranch)" "$(System.PullRequest.TargetBranch)" "$title" "$(System.PullRequest.SourceCommitId)"
+            condition: and(succeeded(), eq(variables['Build.Reason'], 'PullRequest'))
+            env:
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+            displayName: 'Check branch name, promotion, history and PR title'
+
+  # Oryx runs `npm run build` in both folders: Expo web export (dist/) and Functions tsc (api/dist/).
+  # The deployment job targets the Azure DevOps environment of the same name (dev, test, prod),
+  # where approvals can be added (e.g. on prod).
+  - ${{ if ne(variables.deployTarget, 'none') }}:
+      - stage: Deploy
+        displayName: 'Deploy to ${{ variables.deployTarget }}'
+        dependsOn: Validate
+        condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+        jobs:
+          - deployment: Deploy
+            displayName: 'Deploy $(Build.SourceBranchName) to ${{ variables.deployTarget }}'
+            environment: ${{ variables.deployTarget }}
+            strategy:
+              runOnce:
+                deploy:
+                  steps:
+                    - checkout: self
+                    - task: AzureStaticWebApp@0
+                      inputs:
+                        app_location: '/'
+                        api_location: 'api'
+                        output_location: 'dist'
+                        # Dev keeps the pre-existing secret variable `deployment_token` (Dev-AreaRiservata-WebApp).
+                        ${{ if eq(variables.deployTarget, 'dev') }}:
+                          azure_static_web_apps_api_token: '$(deployment_token)'
+                        ${{ else }}:
+                          azure_static_web_apps_api_token: '$(swa_token_${{ variables.deployTarget }})'
+                      displayName: 'Deploy to the ${{ variables.deployTarget }} Static Web App'
+                      env:
+                        EXPO_PUBLIC_SANITY_PROJECT_ID: $(sanityProjectId)
+                        EXPO_PUBLIC_SANITY_DATASET: $(sanityDataset)
+                        EXPO_PUBLIC_SANITY_API_VERSION: $(sanityApiVersion)

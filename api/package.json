@@ -1,8 +1,26 @@
 {
-  "name": "api",
+  "name": "wott-backend-functions",
   "version": "1.0.0",
-  "main": "src/functions/*.js",
+  "private": true,
+  "description": "Azure Managed Functions per Area Riservata Wott",
+  "main": "dist/functions/*.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch",
+    "clean": "node -e \"require('fs').rmSync('dist', { recursive: true, force: true })\"",
+    "prestart": "npm run clean && npm run build",
+    "start": "func start",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
-    "@azure/functions": "^4.0.0"
+    "@azure/functions": "^4.16.5",
+    "axios": "^1.20.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~6.0.3"
   }
 }

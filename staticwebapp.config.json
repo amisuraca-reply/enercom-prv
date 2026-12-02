@@ -1,6 +1,24 @@
 {
+  "platform": {
+    "apiRuntime": "node:22"
+  },
+  "trailingSlash": "auto",
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/api/*", "/public/*"]
+    "exclude": ["/_expo/*", "/assets/*", "/api/*"]
+  },
+  "routes": [
+    {
+      "route": "/_expo/static/*",
+      "headers": {
+        "Cache-Control": "public, max-age=31536000, immutable"
+      }
+    }
+  ],
+  "globalHeaders": {
+    "Cache-Control": "no-cache, no-store, must-revalidate",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin"
   }
 }

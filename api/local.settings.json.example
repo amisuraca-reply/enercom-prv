@@ -1,0 +1,11 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "",
+    "IAM_API_URL": "INSERISCI_QUI_IL_BASE_URL_DELL_IAM_DEL_CLIENTE"
+  },
+  "Host": {
+    "CORS": "http://localhost:8081"
+  }
+}
